@@ -62,8 +62,17 @@ export function parseWhen(text, now = new Date()) {
     return { date: d, label: inMins[0] };
   }
 
-  if (/tomorrow|明天/.test(lower)) { day.setDate(day.getDate() + 1); dayLabel = "tomorrow"; }
-  else if (/day after tomorrow|后天/.test(lower)) { day.setDate(day.getDate() + 2); dayLabel = "day after tomorrow"; }
+  const nextDow = lower.match(/\bnext\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/)
+    || text.match(/下(?:周|星期)([一二三四五六日天])/);
+  if (/day after tomorrow|后天/.test(lower)) { day.setDate(day.getDate() + 2); dayLabel = "day after tomorrow"; }
+  else if (/tomorrow|明天/.test(lower)) { day.setDate(day.getDate() + 1); dayLabel = "tomorrow"; }
+  else if (nextDow) {
+    const dow = WEEKDAYS[nextDow[1]] ?? WEEKDAYS["周" + nextDow[1]];
+    let add = (dow - day.getDay() + 7) % 7;
+    if (add === 0) add = 7;
+    day.setDate(day.getDate() + add);
+    dayLabel = nextDow[0];
+  }
   else if (/next week|下周|下星期/.test(lower)) { day.setDate(day.getDate() + 7); dayLabel = "next week"; }
   else if (/tonight|今晚|today|今天/.test(lower)) { dayLabel = "today"; }
   else {
@@ -86,24 +95,33 @@ export function parseWhen(text, now = new Date()) {
 
 export function parsePerson(text) {
   for (const [re, name] of PEOPLE) if (re.test(text)) return name;
-  const m = text.match(/\b(?:call|text|email|message|meet|ask|tell)\s+([A-Z][a-z]+)\b/);
-  if (m && !/^(Me|Tomorrow|Today|Tonight)$/.test(m[1])) return m[1];
+  const m = text.match(/\b(?:call|text|email|message|meet|ask|tell)\s+([A-Z][a-z]+)\b/i);
+  if (m && !/^(me|tomorrow|today|tonight|at|on|in|the|my|a|an)$/i.test(m[1])) {
+    return m[1].charAt(0).toUpperCase() + m[1].slice(1);
+  }
   return null;
 }
 
 function cleanTitle(clause) {
   return clause
     .replace(/^(please\s+)?(remind me to|remind me|remember to|don't forget to|note to self:?)\b\s*/i, "")
-    .replace(/^to\s+/i, "")
+    .replace(/^\s*to\s+/i, "")
     .replace(/^(提醒我|记得|别忘了|帮我记一下|记一下)[：:]?\s*/, "")
-    .replace(/\b(tomorrow|today|tonight|next week)\b/gi, "")
+    .replace(/\b(day after tomorrow|tomorrow|today|tonight|next week)\b/gi, "")
+    .replace(/\bnext\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/gi, "")
+    .replace(/\b(on\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/gi, "")
     .replace(/\b(morning|afternoon|evening|noon)\b/gi, "")
     .replace(/\bat\s+\d{1,2}(:\d{2})?\s*(am|pm)\b/gi, "")
     .replace(/\bin\s+\d+\s*(hours?|minutes?)\b/gi, "")
+    .replace(/下(?:周|星期)[一二三四五六日天]/g, "")
+    .replace(/(?:周|星期)[一二三四五六日天]/g, "")
     .replace(/(明天|后天|今天|今晚|下周|下星期)/g, "")
-    .replace(/(早上|上午|中午|下午|晚上|夜里)?\s*\d{1,2}\s*[点:：](\d{1,2})?\s*分?/g, (m, p1) => (p1 ? "" : m))
+    .replace(/(早上|上午|中午|下午|晚上|夜里|今晚|今早)?\s*\d{1,2}\s*[点:：](\d{1,2})?\s*分?/g, (m, p1) => (p1 ? "" : m))
     .replace(/\d+\s*(小时后|分钟后)/g, "")
     .replace(/(提醒我|记得|别忘了)/g, "")
+    .replace(/^(早上|上午|中午|下午|晚上|夜里)\s*/, "")
+    .replace(/^\s*\d{1,2}\s*[点:：](\d{1,2})?\s*分?\s*/, "")
+    .replace(/^\s*to\s+/i, "")
     .replace(/\s+/g, " ")
     .replace(/^[，,、\s]+|[，,、\s]+$/g, "")
     .trim();
