@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Text Butler — text one messy sentence, get a tidy plan</title>
+<meta name="description" content="Text one messy sentence. One Text Butler turns it into tasks, times and people — and texts you back when it matters. No app to install.">
+<style>
+:root{--ink:#141310;--paper:#f7f2e7;--card:#fffdf7;--red:#b3372c;--green:#1e6b4f;--muted:#6f6a5e;--line:#e3dac7}
+*{box-sizing:border-box}body{margin:0;font-family:Georgia,'Times New Roman',serif;background:var(--paper);color:var(--ink)}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.logo{font-size:20px;letter-spacing:.04em}.logo b{color:var(--red)}
+.lang button{font:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
+.lang button.on{background:var(--ink);color:var(--paper)}
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;margin-top:36px;align-items:start}
+@media(max-width:820px){.hero{grid-template-columns:1fr}}
+h1{font-size:clamp(38px,6vw,64px);line-height:1.05;margin:8px 0 14px;font-weight:600}
+h1 em{color:var(--red);font-style:italic}
+.sub{font-size:19px;line-height:1.55;color:#3d3a33;max-width:34em}
+.points{margin:22px 0;padding:0;list-style:none;line-height:1.9;font-size:16px}
+.points li::before{content:"✦ ";color:var(--green)}
+.phone{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:18px;box-shadow:0 18px 40px rgba(60,45,20,.12)}
+.phone h2{margin:2px 0 12px;font-size:17px;letter-spacing:.03em}
+.chat{display:flex;flex-direction:column;gap:10px;min-height:150px}
+.bubble{max-width:88%;padding:10px 14px;border-radius:18px;line-height:1.45;font-size:15.5px}
+.me{align-self:flex-end;background:var(--ink);color:var(--paper);border-bottom-right-radius:6px}
+.bot{align-self:flex-start;background:#efe7d3;border-bottom-left-radius:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chip{font:inherit;font-size:13.5px;border:1px dashed #c9bda0;background:none;border-radius:999px;padding:6px 12px;cursor:pointer}
+.chip:hover{border-color:var(--red);color:var(--red)}
+form{display:flex;gap:8px}
+input[type=text]{flex:1;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.send{font:inherit;background:var(--red);color:#fff;border:0;border-radius:14px;padding:12px 20px;cursor:pointer}
+.tasks{margin-top:26px}
+.tasks h2{font-size:20px;margin:0 0 12px}
+.task{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.task.done{opacity:.55}.task.done .t{text-decoration:line-through}
+.task input{margin-top:4px;width:18px;height:18px;accent-color:var(--green)}
+.t{font-size:17px}.meta{color:var(--muted);font-size:14px;margin-top:3px}
+.del{margin-left:auto;background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.ghost{font:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}
+.empty{color:var(--muted);font-style:italic}
+footer{margin-top:44px;color:var(--muted);font-size:14px;line-height:1.7;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="logo">One Text <b>Butler</b> · 一句话管家</div>
+<div class="lang"><button id="langEn" class="on">EN</button> <button id="langZh">中文</button></div>
+</header>
+
+<section class="hero">
+<div>
+<h1 id="h1">Text one messy sentence.<br><em>Get a tidy plan.</em></h1>
+<p class="sub" id="sub">You already text everyone else. Text your butler the brain-dump — it sorts out the tasks, the times and the people, then texts you back when it matters. No app to install, no form to fill.</p>
+<ul class="points">
+<li id="p1">One text in, a clear little plan out</li>
+<li id="p2">English and Chinese, mixed is fine</li>
+<li id="p3">Lives in iMessage / SMS via Linq — this page is the live demo</li>
+</ul>
+</div>
+
+<div class="phone">
+<h2 id="tryTitle">Try it — text your butler</h2>
+<div class="chat" id="chat"></div>
+<div class="chips" id="chips"></div>
+<form id="form">
+<input type="text" id="input" autocomplete="off" placeholder="e.g. Tomorrow afternoon call mom, and send the invoice to my accountant">
+<button class="send" id="sendBtn" type="submit">Text it</button>
+</form>
+</div>
+</section>
+
+<section class="tasks">
+<h2 id="planTitle">Your plan</h2>
+<div id="taskList"></div>
+<div class="row">
+<button class="ghost" id="copyBtn">Copy plan as text</button>
+<button class="ghost" id="clearBtn">Clear done</button>
+</div>
+</section>
+
+<footer id="foot">
+Built during Merry Shipmas week. This demo runs entirely in your browser — nothing you type leaves this page, and your plan is saved only on this device. The real butler will live in your messages via Linq.
+</footer>
+</div>
+
+<script type="module">
+import { parseSentence, formatWhen } from "./parser.js";
+
+const I18N = {
+  en: {
+    h1: 'Text one messy sentence.<br><em>Get a tidy plan.</em>',
+    sub: "You already text everyone else. Text your butler the brain-dump — it sorts out the tasks, the times and the people, then texts you back when it matters. No app to install, no form to fill.",
+    p1: "One text in, a clear little plan out",
+    p2: "English and Chinese, mixed is fine",
+    p3: "Lives in iMessage / SMS via Linq — this page is the live demo",
+    tryTitle: "Try it — text your butler",
+    placeholder: "e.g. Tomorrow afternoon call mom, and send the invoice to my accountant",
+    send: "Text it",
+    planTitle: "Your plan",
+    copy: "Copy plan as text",
+    clear: "Clear done",
+    empty: "Nothing here yet. Text your butler one messy sentence.",
+    greet: "Hi, I'm your butler. Dump one messy sentence on me — I'll sort it out.",
+    sorted: (n) => n === 1 ? "Sorted. One thing on your plan:" : `Sorted. ${n} things on your plan:`,
+    none: "Hmm, I couldn't find a task in that. Try adding a time or a person.",
+    copied: "Copied.",
+    foot: "Built during Merry Shipmas week. This demo runs entirely in your browser — nothing you type leaves this page, and your plan is saved only on this device. The real butler will live in your messages via Linq.",
+    examples: [
+      "Tomorrow afternoon call mom, and send the invoice to my accountant",
+      "Tonight at 8pm water the plants and text Sarah about Friday",
+      "In 2 hours take the laundry out, then book a dentist",
+    ],
+  },
+  zh: {
+    h1: '发一句乱糟糟的话，<br><em>还你一份清爽计划。</em>',
+    sub: "你天天给别人发消息。把脑子里那团乱麻发给管家——它拆出任务、时间和人物，到点再发消息提醒你。不用装 App，不用填表。",
+    p1: "一句话进去，一份计划出来",
+    p2: "中英文都行，混着说也行",
+    p3: "真身住在 iMessage / 短信里（经 Linq），这页是能直接试的演示",
+    tryTitle: "试试 — 给管家发一句话",
+    placeholder: "比如：明天下午3点给妈妈打电话，顺便把发票发给会计",
+    send: "发出去",
+    planTitle: "你的计划",
+    copy: "复制成文字",
+    clear: "清掉已完成",
+    empty: "还空着。给管家发一句乱糟糟的话吧。",
+    greet: "你好，我是你的管家。把一句乱糟糟的话丢给我，我来理顺。",
+    sorted: (n) => `理好了，一共 ${n} 件：`,
+    none: "这句里没找到任务。试试带上时间或人物。",
+    copied: "复制好了。",
+    foot: "Merry Shipmas 这一周做的。这个演示完全在你的浏览器里跑——你打的字不会离开这页，计划只存在这台设备上。真管家会经 Linq 住进你的消息里。",
+    examples: [
+      "明天下午3点给妈妈打电话，顺便把发票发给会计",
+      "今晚8点给花浇水，还有约 Sarah 周五吃饭",
+      "两小时后收衣服，然后约牙医",
+    ],
+  },
+};
+
+let lang = localStorage.getItem("otb-lang") || "en";
+let tasks = JSON.parse(localStorage.getItem("otb-tasks") || "[]");
+const $ = (id) => document.getElementById(id);
+
+function save() {
+  localStorage.setItem("otb-tasks", JSON.stringify(tasks));
+  localStorage.setItem("otb-lang", lang);
+}
+function bubble(text, cls) {
+  const d = document.createElement("div");
+  d.className = "bubble " + cls;
+  d.textContent = text;
+  $("chat").appendChild(d);
+  d.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function render() {
+  const t = I18N[lang];
+  $("h1").innerHTML = t.h1; $("sub").textContent = t.sub;
+  $("p1").textContent = t.p1; $("p2").textContent = t.p2; $("p3").textContent = t.p3;
+  $("tryTitle").textContent = t.tryTitle;
+  $("input").placeholder = t.placeholder;
+  $("sendBtn").textContent = t.send;
+  $("planTitle").textContent = t.planTitle;
+  $("copyBtn").textContent = t.copy;
+  $("clearBtn").textContent = t.clear;
+  $("foot").textContent = t.foot;
+  $("langEn").classList.toggle("on", lang === "en");
+  $("langZh").classList.toggle("on", lang === "zh");
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+
+  $("chips").innerHTML = "";
+  for (const ex of t.examples) {
+    const b = document.createElement("button");
+    b.className = "chip"; b.type = "button"; b.textContent = ex;
+    b.onclick = () => { $("input").value = ex; $("input").focus(); };
+    $("chips").appendChild(b);
+  }
+
+  const list = $("taskList");
+  list.innerHTML = "";
+  if (!tasks.length) {
+    const p = document.createElement("p");
+    p.className = "empty"; p.textContent = t.empty;
+    list.appendChild(p);
+    return;
+  }
+  tasks.forEach((task, i) => {
+    const row = document.createElement("div");
+    row.className = "task" + (task.done ? " done" : "");
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = task.done;
+    cb.onchange = () => { tasks[i].done = cb.checked; save(); render(); };
+    const body = document.createElement("div");
+    const title = document.createElement("div");
+    title.className = "t"; title.textContent = task.title;
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = [formatWhen(task.when, lang), task.person].filter(Boolean).join(" · ");
+    body.append(title, meta);
+    const del = document.createElement("button");
+    del.className = "del"; del.textContent = "✕"; del.title = "Remove";
+    del.onclick = () => { tasks.splice(i, 1); save(); render(); };
+    row.append(cb, body, del);
+    list.appendChild(row);
+  });
+}
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = $("input").value.trim();
+  if (!text) return;
+  bubble(text, "me");
+  $("input").value = "";
+  const found = parseSentence(text);
+  setTimeout(() => {
+    if (!found.length) { bubble(I18N[lang].none, "bot"); return; }
+    tasks = [...found, ...tasks];
+    save(); render();
+    const lines = found.map((x) => "• " + x.title + " — " + formatWhen(x.when, lang) + (x.person ? " · " + x.person : ""));
+    bubble(I18N[lang].sorted(found.length) + "\n" + lines.join("\n"), "bot");
+    $("chat").lastChild.style.whiteSpace = "pre-line";
+  }, 350);
+});
+
+$("copyBtn").onclick = async () => {
+  const text = tasks.map((x) => `${x.done ? "✓" : "•"} ${x.title} — ${formatWhen(x.when, lang)}${x.person ? " · " + x.person : ""}`).join("\n");
+  await navigator.clipboard.writeText(text || I18N[lang].empty);
+  bubble(I18N[lang].copied, "bot");
+};
+$("clearBtn").onclick = () => { tasks = tasks.filter((x) => !x.done); save(); render(); };
+$("langEn").onclick = () => { lang = "en"; save(); render(); };
+$("langZh").onclick = () => { lang = "zh"; save(); render(); };
+
+render();
+bubble(I18N[lang].greet, "bot");
+</script>
+</body>
+</html>
