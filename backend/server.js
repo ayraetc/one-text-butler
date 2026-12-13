@@ -1,5 +1,6 @@
 // One Text Butler backend — Linq iMessage webhook -> tidy plan reply + reminders.
 // Node stdlib only. Env: PORT, LINQ_API_KEY, MS_INGEST_KEY, BUTLER_NUMBER
+process.env.TZ = "Asia/Singapore";
 import http from "node:http";
 import crypto from "node:crypto";
 import fs from "node:fs";
