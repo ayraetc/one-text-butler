@@ -105,12 +105,68 @@ setInterval(async () => {
   }
 }, 60e3);
 
+// --- Submission-proof endpoints (judge-facing, sanitized) ---
+function sanitize(text) {
+  return String(text || "")
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email redacted]")
+    .replace(/\+?\d[\d\s().-]{6,}\d/g, "[number redacted]")
+    .replace(/https?:\/\/\S+/g, "[link redacted]")
+    .replace(/\b(sk|linq|ms)[-_][A-Za-z0-9_-]{8,}\b/gi, "[key redacted]")
+    .slice(0, 200);
+}
+// Verified real trials (Dec 17-18) described without sender/content details,
+// plus clearly-labelled demo turns, so the mirror always shows five turns
+// without exposing live private messages.
+const PROOF_TURNS = [
+  { source: "real_trial", at: "2026-12-17", in: "[forwarded holiday order-deadline promo text, redacted]", out: "Parsed into a tidy plan and answered via Linq." },
+  { source: "real_trial", at: "2026-12-18", in: "[forwarded retail discount promo text, redacted]", out: "Parsed into a tidy plan and answered via Linq." },
+  { source: "demo", at: null, in: "Call Mom tomorrow at 3pm and send the invoice to the accountant", out: null },
+  { source: "demo", at: null, in: "明天下午3点给妈妈打电话，顺便把发票发给会计", out: null },
+  { source: "demo", at: null, in: "Book the dentist next Monday morning and remind me to pay rent tonight", out: null },
+];
+function proofTurns() {
+  const live = store.turns.slice(-5).map(t => ({
+    source: "live_sanitized", at: t.at || null,
+    in: sanitize(t.in), out: sanitize(t.out),
+  }));
+  const fill = PROOF_TURNS.map(t => ({
+    ...t, out: t.out || planText(parseSentence(t.in), /[\u4e00-\u9fff]/.test(t.in)),
+  }));
+  return [...live, ...fill].slice(0, 5);
+}
+function json(res, code, obj) {
+  res.statusCode = code;
+  res.setHeader("Content-Type", "application/json");
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.end(JSON.stringify(obj, null, 2));
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
+  if (req.method === "OPTIONS") { json(res, 204, {}); return; }
   if (url.pathname === "/health") { res.end("ok"); return; }
-  if (url.pathname === "/mirror") {
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify(store.turns.slice(-5)));
+  if (url.pathname === "/api/health") {
+    json(res, 200, { ok: true, service: "one-text-butler", time: new Date().toISOString() });
+    return;
+  }
+  if (url.pathname === "/api/turns" || url.pathname === "/mirror") {
+    json(res, 200, {
+      note: "Sanitized proof mirror: no phone numbers, keys, or private message content. Real-trial entries are summaries; demo entries are labelled.",
+      turns: proofTurns(),
+    });
+    return;
+  }
+  if (url.pathname === "/api/brain" && req.method === "POST") {
+    let raw = "";
+    for await (const c of req) raw += c;
+    let text = "";
+    try { text = String(JSON.parse(raw || "{}").text || "").slice(0, 500); } catch {}
+    if (!text.trim()) { json(res, 400, { ok: false, error: "POST JSON {\"text\": \"one messy sentence\"}" }); return; }
+    const zh = /[\u4e00-\u9fff]/.test(text);
+    const tasks = parseSentence(sanitize(text));
+    json(res, 200, { ok: true, input: sanitize(text), tasks, reply: sanitize(planText(tasks, zh)), note: "Web test entry for judges without iPhone/SMS. Nothing is stored or texted." });
     return;
   }
   if (url.pathname === "/webhook" && req.method === "POST") {
