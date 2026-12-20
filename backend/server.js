@@ -146,6 +146,16 @@ function json(res, code, obj) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   if (req.method === "OPTIONS") { json(res, 204, {}); return; }
+  if ((url.pathname === "/" || url.pathname === "/index.html") && (req.method === "GET" || req.method === "HEAD")) {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.end(fs.readFileSync(new URL("./index.html", import.meta.url)));
+    return;
+  }
+  if (url.pathname === "/parser.js") {
+    res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+    res.end(fs.readFileSync(new URL("./parser.js", import.meta.url)));
+    return;
+  }
   if (url.pathname === "/health") { res.end("ok"); return; }
   if (url.pathname === "/api/health") {
     json(res, 200, { ok: true, service: "one-text-butler", time: new Date().toISOString() });
